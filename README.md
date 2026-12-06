@@ -1,2 +1,2 @@
-# gobasket
+# GoBasket 
 GoBasket
