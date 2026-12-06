@@ -1,0 +1,245 @@
+name: Scaffold GoBasket Laravel Go Structure
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  scaffold:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+
+      - name: Create Laravel Go package structure and contracts
+        run: |
+          mkdir -p contracts support \
+            database/migrations database/seeders \
+            models services \
+            handlers/products handlers/master_products handlers/taxonomies \
+            handlers/properties handlers/links handlers/basket \
+            handlers/checkout handlers/orders handlers/deliveries \
+            handlers/payments handlers/channels \
+            events listeners jobs workflows routes
+
+          cat << 'EOF' > go.mod
+          module https://github.com
+
+          go 1.27
+
+          require (
+          	https://github.com v1.6.0
+          	https://laravel.com v0.1.0
+          )
+          EOF
+
+          cat << 'EOF' > package.go
+          package gobasket
+
+          const Version = "0.1.0"
+          EOF
+
+          cat << 'EOF' > contracts/buyable.go
+          package contracts
+
+          import "https://github.com"
+
+          type FulfillmentType string
+
+          const (
+          	FulfillmentPhysical     FulfillmentType = "physical"
+          	FulfillmentVirtual      FulfillmentType = "virtual"
+          	FulfillmentDownloadable FulfillmentType = "downloadable"
+          	FulfillmentAPI          FulfillmentType = "api"
+          )
+
+          type Buyable interface {
+          	GetID() uuid.UUID
+          	GetBuyableType() string
+          	GetName() string
+          	GetSKU() string
+          	GetPrice() int64
+          	GetCurrency() string
+          	FulfillmentType() FulfillmentType
+          	RequiresShipping() bool
+          	IsDigital() bool
+          }
+          EOF
+
+          cat << 'EOF' > contracts/alteration.go
+          package contracts
+
+          import (
+          	"context"
+
+          	"https://github.com"
+          )
+
+          type AlterationType string
+
+          const (
+          	AlterationTax       AlterationType = "tax"
+          	AlterationPromotion AlterationType = "promotion"
+          	AlterationDelivery  AlterationType = "delivery"
+          	AlterationFee       AlterationType = "fee"
+          )
+
+          type AlterationItem struct {
+          	Type        AlterationType
+          	Title       string
+          	Description string
+          	Amount      int64
+          	IsIncluded  bool
+          	SourceType  string
+          	SourceID    uuid.UUID
+          }
+
+          type Alterable interface {
+          	GetAlterableID() uuid.UUID
+          	GetAlterableType() string
+          	GetSubtotal() int64
+          	GetCurrency() string
+          	GetAlterations() []AlterationItem
+          	AddAlteration(item AlterationItem)
+          	RecalculateTotal() int64
+          }
+
+          type Alterer interface {
+          	Name() string
+          	Apply(ctx context.Context, target Alterable) error
+          }
+          EOF
+
+          cat << 'EOF' > contracts/payment.go
+          package contracts
+
+          import "https://github.com"
+
+          type Payable interface {
+          	GetPayableID() uuid.UUID
+          	GetPayableType() string
+          	GetAmount() int64
+          	GetCurrency() string
+          	GetPayerEmail() string
+          	GetPayerName() string
+          	GetPayableMetadata() map[string]any
+          }
+
+          type PayoutRecipient struct {
+          	Name          string
+          	AccountNumber string
+          	BankCode      string
+          	Currency      string
+          	RecipientCode string
+          }
+
+          type Disbursable interface {
+          	GetDisbursableID() uuid.UUID
+          	GetDisbursableType() string
+          	GetAmount() int64
+          	GetCurrency() string
+          	GetRecipient() PayoutRecipient
+          	GetNarration() string
+          	GetDisbursableMetadata() map[string]any
+          }
+          EOF
+
+          cat << 'EOF' > contracts/gateway.go
+          package contracts
+
+          import (
+          	"context"
+          	"net/http"
+          	"time"
+          )
+
+          type InitOptions struct {
+          	Reference   string
+          	CallbackURL string
+          	ExpiresIn   time.Duration
+          }
+
+          type VirtualAccountDetails struct {
+          	AccountNumber string
+          	AccountName   string
+          	BankName      string
+          	BankCode      string
+          	ExpiresAt     *time.Time
+          }
+
+          type InitResult struct {
+          	Reference        string
+          	AuthorizationURL string
+          	VirtualAccount   *VirtualAccountDetails
+          	RawPayload       map[string]any
+          }
+
+          type TransactionStatus struct {
+          	Reference  string
+          	Status     string
+          	Amount     int64
+          	Currency   string
+          	PaidAt     *time.Time
+          	RawPayload map[string]any
+          }
+
+          type WebhookEvent struct {
+          	EventType  string
+          	Reference  string
+          	Status     string
+          	Amount     int64
+          	RawPayload map[string]any
+          }
+
+          type ResolvedAccount struct {
+          	AccountNumber string
+          	AccountName   string
+          	BankCode      string
+          }
+
+          type DisbursementResult struct {
+          	Reference  string
+          	Status     string
+          	RawPayload map[string]any
+          }
+
+          type PaymentGateway interface {
+          	Name() string
+          	Initialize(ctx context.Context, target Payable, opts InitOptions) (*InitResult, error)
+          	Verify(ctx context.Context, reference string) (*TransactionStatus, error)
+          	VerifyWebhook(headers http.Header, rawBody []byte, secret string) (*WebhookEvent, error)
+          }
+
+          type DisbursementGateway interface {
+          	ResolveAccount(ctx context.Context, accountNumber, bankCode string) (*ResolvedAccount, error)
+          	CreateRecipient(ctx context.Context, recipient PayoutRecipient) (string, error)
+          	Disburse(ctx context.Context, target Disbursable, reference string) (*DisbursementResult, error)
+          	VerifyDisbursement(ctx context.Context, reference string) (*DisbursementResult, error)
+          }
+          EOF
+
+          for dir in support database/migrations database/seeders models services \
+            handlers/products handlers/master_products handlers/taxonomies \
+            handlers/properties handlers/links handlers/basket \
+            handlers/checkout handlers/orders handlers/deliveries \
+            handlers/payments handlers/channels \
+            events listeners jobs workflows routes; do
+            touch "$dir/.gitkeep"
+          done
+
+          gofmt -w .
+
+      - name: Commit and push generated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add .
+          git commit -m "feat: auto-scaffold gobasket laravel-go structure and contracts"
+          git push
