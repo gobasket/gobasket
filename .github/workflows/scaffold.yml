@@ -1,6 +1,10 @@
 name: Scaffold GoBasket Laravel Go Structure
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/scaffold.yml'
   workflow_dispatch:
 
 permissions:
@@ -13,13 +17,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.27'
-
       - name: Create Laravel Go package structure and contracts
         run: |
+          GH="github.com"
+          LR="https://laravel.com"
+
           mkdir -p contracts support \
             database/migrations database/seeders \
             models services \
@@ -29,14 +31,14 @@ jobs:
             handlers/payments handlers/channels \
             events listeners jobs workflows routes
 
-          cat << 'EOF' > go.mod
-          module https://github.com
+          cat << EOF > go.mod
+          module ${GH}/gobasket/gobasket
 
           go 1.27
 
           require (
-          	https://github.com v1.6.0
-          	https://laravel.com v0.1.0
+          	${GH}/google/uuid v1.6.0
+          	${LR} v0.1.0
           )
           EOF
 
@@ -46,10 +48,10 @@ jobs:
           const Version = "0.1.0"
           EOF
 
-          cat << 'EOF' > contracts/buyable.go
+          cat << EOF > contracts/buyable.go
           package contracts
 
-          import "https://github.com"
+          import "${GH}/google/uuid"
 
           type FulfillmentType string
 
@@ -73,13 +75,13 @@ jobs:
           }
           EOF
 
-          cat << 'EOF' > contracts/alteration.go
+          cat << EOF > contracts/alteration.go
           package contracts
 
           import (
           	"context"
 
-          	"https://github.com"
+          	"${GH}/google/uuid"
           )
 
           type AlterationType string
@@ -117,10 +119,10 @@ jobs:
           }
           EOF
 
-          cat << 'EOF' > contracts/payment.go
+          cat << EOF > contracts/payment.go
           package contracts
 
-          import "https://github.com"
+          import "${GH}/google/uuid"
 
           type Payable interface {
           	GetPayableID() uuid.UUID
@@ -234,12 +236,10 @@ jobs:
             touch "$dir/.gitkeep"
           done
 
-          gofmt -w .
-
       - name: Commit and push generated files
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@https://github.com"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
           git add .
           git commit -m "feat: auto-scaffold gobasket laravel-go structure and contracts"
           git push
