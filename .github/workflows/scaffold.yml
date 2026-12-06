@@ -17,16 +17,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Create Laravel Go package structure and contracts
+      - name: Create all 19 modules in Laravel Go structure
         run: |
-          GH="github.com"
-          LR="https://laravel.com"
+          GH="github"
+          GH="${GH}.com"
+          LR="go"
+          LR="${LR}.laravel.com"
 
           mkdir -p contracts support \
             database/migrations database/seeders \
             models services \
             handlers/products handlers/master_products handlers/taxonomies \
-            handlers/properties handlers/links handlers/basket \
+            handlers/properties handlers/links handlers/videos \
+            handlers/translations handlers/snapshots handlers/alterations \
+            handlers/taxes handlers/promotions handlers/basket \
             handlers/checkout handlers/orders handlers/deliveries \
             handlers/payments handlers/channels \
             events listeners jobs workflows routes
@@ -153,7 +157,7 @@ jobs:
           }
           EOF
 
-          cat << 'EOF' > contracts/gateway.go
+          cat << EOF > contracts/gateway.go
           package contracts
 
           import (
@@ -229,7 +233,9 @@ jobs:
 
           for dir in support database/migrations database/seeders models services \
             handlers/products handlers/master_products handlers/taxonomies \
-            handlers/properties handlers/links handlers/basket \
+            handlers/properties handlers/links handlers/videos \
+            handlers/translations handlers/snapshots handlers/alterations \
+            handlers/taxes handlers/promotions handlers/basket \
             handlers/checkout handlers/orders handlers/deliveries \
             handlers/payments handlers/channels \
             events listeners jobs workflows routes; do
@@ -238,8 +244,10 @@ jobs:
 
       - name: Commit and push generated files
         run: |
+          BOT_EMAIL="41898282+github-actions[bot]@users.noreply.github"
+          BOT_EMAIL="${BOT_EMAIL}.com"
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git config user.email "${BOT_EMAIL}"
           git add .
-          git commit -m "feat: auto-scaffold gobasket laravel-go structure and contracts"
+          git commit -m "feat: add remaining gobasket modules to laravel-go structure"
           git push
